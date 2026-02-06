@@ -1,0 +1,140 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. REPCOB.
+       ENVIRONMENT DIVISION.
+       INPUT-OUTPUT SECTION.
+       FILE-CONTROL.
+            SELECT OUTFILE ASSIGN DD1
+            ORGANIZATION IS SEQUENTIAL
+            ACCESS MODE SEQUENTIAL
+            FILE STATUS WS-FS1.
+       DATA DIVISION.
+       FILE SECTION.
+       FD OUTFILE.
+       01 OUTREC.
+          05 POLICY-ID                PIC X(5).
+          05 FILLER                   PIC X.
+          05 POLICY-CODE              PIC X(10).
+          05 FILLER                   PIC X.
+          05 PREMIUM-REC-DATE         PIC X(10).
+          05 FILLER                   PIC X.
+          05 POLICY-TYPE              PIC X(10).
+          05 FILLER                   PIC X(42).
+       WORKING-STORAGE SECTION.
+       01  WS-FS1                      PIC XX.
+       01  WS-SQLCODE                  PIC S9(9) COMP.
+             EXEC SQL
+              INCLUDE PRMDCL
+             END-EXEC.
+             EXEC SQL
+              INCLUDE POLDCL
+             END-EXEC.
+             EXEC SQL
+              INCLUDE SQLCA
+             END-EXEC.
+             EXEC SQL
+              DECLARE CUR1 CURSOR FOR
+                 SELECT
+                     P.POLICY_ID,
+                     P.POLICY_CODE,
+                     P.PREMIUM_RECEIVED_DATE,
+                     D.TYPE_OF_POLICY
+                 FROM TECN088.PREMIUM_DB P
+                 INNER JOIN TECN088.POLICY_DB D
+                     ON P.POLICY_ID = D.POLICY_ID
+                 ORDER BY P.POLICY_ID, P.PREMIUM_RECEIVED_DATE
+             END-EXEC.
+       PROCEDURE DIVISION.
+       0000-MAIN-PARA.
+           PERFORM 1000-OPEN-PARA THRU
+                   1000-OPEN-PARA-EXIT.
+           PERFORM 2000-FETCH-PARA THRU
+                   2000-FETCH-PARA-EXIT UNTIL SQLCODE = 100.
+            PERFORM 3000-CLOSE-PARA THRU
+                    3000-CLOSE-PARA-EXIT.
+            PERFORM 9000-TERM-PARA THRU
+                    9000-TERM-PARA-EXIT.
+       0000-MAIN-PARA-EXIT.
+            EXIT.
+       1000-OPEN-PARA.
+            OPEN OUTPUT OUTFILE
+                 EVALUATE TRUE
+                   WHEN WS-FS1 = '00'
+                        DISPLAY " OPEN OUTFILE SUCCESS"
+                   WHEN OTHER
+                        DISPLAY " OPEN OUTFILE UNSUCCESS " WS-FS1
+                 END-EVALUATE
+                       EXEC SQL
+                           OPEN CUR1
+                       END-EXEC.
+            MOVE SQLCODE TO WS-SQLCODE
+            EVALUATE TRUE
+                 WHEN SQLCODE = 0
+                       DISPLAY 'OPEN CURSOR SUCCESS'
+                 WHEN OTHER
+                       DISPLAY 'OPEN CURSOR ERROR'  WS-SQLCODE
+            END-EVALUATE.
+       1000-OPEN-PARA-EXIT.
+            EXIT.
+       2000-FETCH-PARA.
+             EXEC SQL
+              FETCH CUR1 INTO
+                 :HV4-POLICY-ID,
+                 :HV4-POLICY-CODE,
+                 :HV4-PREMIUM-RECEIVED-DATE,
+                 :HV3-TYPE-OF-POLICY
+             END-EXEC
+           MOVE SQLCODE TO WS-SQLCODE
+           EVALUATE TRUE
+              WHEN WS-SQLCODE = 0
+                   DISPLAY "FETCH SUCCESS"
+                   PERFORM 2600-WRITE-PARA THRU
+                           2600-WRITE-PARA-EXIT
+              WHEN WS-SQLCODE = 100
+                   DISPLAY 'END OF CURSOR'
+              WHEN OTHER
+                   DISPLAY 'FETCH ERROR ' WS-SQLCODE
+                   STOP RUN
+           END-EVALUATE.
+       2000-FETCH-PARA-EXIT.
+            EXIT.
+       2600-WRITE-PARA.
+           MOVE SPACES TO OUTREC
+           MOVE HV4-POLICY-ID             TO POLICY-ID
+           MOVE HV4-POLICY-CODE           TO POLICY-CODE
+           MOVE HV4-PREMIUM-RECEIVED-DATE TO PREMIUM-REC-DATE
+           MOVE HV3-TYPE-OF-POLICY        TO POLICY-TYPE
+            WRITE OUTREC.
+             EVALUATE TRUE
+               WHEN WS-FS1 = '00'
+                    DISPLAY " WRITE OUTFILE SUCCESS"
+               WHEN OTHER
+                    DISPLAY " WRITE UNSUCCESS " WS-FS1
+               STOP RUN
+             END-EVALUATE.
+       2600-WRITE-PARA-EXIT.
+            EXIT.
+       3000-CLOSE-PARA.
+            CLOSE OUTFILE.
+                 EVALUATE TRUE
+                   WHEN WS-FS1 = '00'
+                        DISPLAY " CLOSE OUTFILE SUCCESS"
+                   WHEN OTHER
+                        DISPLAY " CLOSE UNSUCCESS " WS-FS1
+                 END-EVALUATE
+                    EXEC SQL
+                        CLOSE CUR1
+                    END-EXEC.
+            EVALUATE TRUE
+                 WHEN SQLCODE = 0
+                       DISPLAY 'CLOSE SUCCESS'
+                 WHEN OTHER
+                       DISPLAY 'CLOSE ERROR'  WS-SQLCODE
+                       STOP RUN
+            END-EVALUATE.
+       3000-CLOSE-PARA-EXIT.
+            EXIT.
+        9000-TERM-PARA.
+             EXIT.
+        9000-TERM-PARA-EXIT.
+             STOP RUN.
+
